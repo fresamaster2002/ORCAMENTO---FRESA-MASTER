@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { QuoteData } from './types';
-import { customerHistories, customersWithOpenQuotes, openCustomerQuotes, quoteDate, salesInsights, searchCustomers } from './salesInsights';
+import { customerHistories, customersWithOpenQuotes, openCustomerQuotes, periodSalesCustomers, quoteDate, salesInsights, searchCustomers } from './salesInsights';
+import { PeriodSales } from './components/PeriodSales';
 import { CustomersPage } from './components/CustomersPage';
 import { SalesDashboard } from './components/SalesDashboard';
 
@@ -124,6 +125,49 @@ test('vazio é zero, ranking soma aprovados e anos não se misturam', () => {
   assert.equal(data.average, 75);
 });
 
+test('lista todas as vendas aprovadas do período, agrupa clientes e pesquisa sem misturar meses ou estados', () => {
+  const first = quote('FM-001', '2026-01-03', 'approved', 100);
+  const second = quote('FM-002', '2026-01-30', 'approved', 150);
+  second.client.name = 'Nome atualizado';
+  const third = quote('FM-003', '2026-01-10', 'approved', 200);
+  third.client = { name: 'Outro cliente', document: '99999999999' };
+  const unidentified = quote('FM-004', '2026-01-12', 'approved', 90);
+  unidentified.client = { name: '' };
+  const february = quote('FM-005', '2026-02-01', 'approved', 500);
+  const draft = quote('FM-006', '2026-01-04', 'draft', 600);
+  const rejected = quote('FM-007', '2026-01-05', 'rejected', 700);
+  const quotes = [first, second, third, unidentified, february, draft, rejected];
+  const period = salesInsights(quotes, 2026, 1).period;
+  const all = periodSalesCustomers(period, '');
+  assert.equal(all.length, 3);
+  assert.equal(all.flatMap((customer) => customer.quotes).length, 4);
+  assert.deepEqual(periodSalesCustomers(period, 'moveis jose')[0].quotes.map((q) => q.id), ['FM-002', 'FM-001']);
+  assert.equal(periodSalesCustomers(period, '12345678000190').length, 1);
+  assert.equal(periodSalesCustomers(period, '11999991234').length, 1);
+  assert.equal(periodSalesCustomers(period, 'FM-001')[0].quotes.length, 2);
+  assert.equal(periodSalesCustomers(period, 'FM-004')[0].client.name, '');
+  for (const search of ['FM-005', 'FM-006', 'FM-007', 'nenhum']) assert.equal(periodSalesCustomers(period, search).length, 0);
+  assert.equal(periodSalesCustomers(salesInsights(quotes, 2026, null).period, '').flatMap((customer) => customer.quotes).length, 5);
+  assert.deepEqual(periodSalesCustomers([], ''), []);
+});
+
+test('lista renderiza cada venda, ação de abertura e alerta para valor inválido', () => {
+  const first = quote('FM-001', '2026-01-01', 'approved', 100);
+  const invalid = quote('FM-002', '2026-01-02', 'approved', NaN);
+  const unidentified = quote('FM-003', '2026-01-03', 'approved', 20);
+  unidentified.client = { name: '' };
+  const html = renderToStaticMarkup(<PeriodSales period={[first, invalid, unidentified]} periodLabel="janeiro de 2026" onOpen={() => {}} />);
+  assert.match(html, /Pesquisar clientes e vendas do período/);
+  assert.match(html, /2 de 2 clientes · 3 de 3 vendas aprovadas/);
+  assert.match(html, /FM-001/);
+  assert.match(html, /FM-002/);
+  assert.match(html, /Cliente não identificado/);
+  assert.match(html, /Abrir orçamento FM-001/);
+  assert.match(html, /Valor inválido não incluído/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+  assert.match(renderToStaticMarkup(<PeriodSales period={[]} periodLabel="janeiro de 2026" />), /Nenhuma venda aprovada neste período/);
+});
+
 test('telas renderizam navegação, ações de replicação, legendas acessíveis e estados vazios', () => {
   const customers = renderToStaticMarkup(<CustomersPage quotes={[quote('FM-001')]} onOpen={() => {}} onDuplicate={() => {}} />);
   assert.match(customers, /Pesquisar clientes/);
@@ -140,5 +184,6 @@ test('telas renderizam navegação, ações de replicação, legendas acessívei
   assert.match(dashboard, /Nenhum orçamento neste ano/);
   assert.match(dashboard, /não representam recebimentos/);
   assert.match(dashboard, /role="img"/);
+  assert.match(dashboard, /Vendas e clientes do período/);
   assert.doesNotMatch(dashboard, /NaN|Infinity/);
 });

@@ -36,6 +36,8 @@ A área operacional **Melhor Envio** usa exclusivamente `https://melhorenvio.com
 
 ### Clientes e dashboard comercial
 
+Em **Dashboard**, selecione o mês e o ano para ver em **Vendas e clientes do período** todos os orçamentos aprovados daquele período, agrupados por cliente, com itens, valores e acesso ao orçamento. Pesquise por nome, CPF/CNPJ, telefone, e-mail ou número do orçamento; a pesquisa mantém todas as vendas do cliente no período selecionado. **Ano inteiro** apresenta o ano selecionado. O filtro usa a data do orçamento e apenas o histórico carregado no app, não vendas existentes somente no Bling nem datas de pagamento. Registros sem identificação aparecem separadamente; valores inválidos são sinalizados e não somados.
+
 As abas **Clientes** e **Dashboard** ficam na navegação principal, com suporte a celular e aos temas claro/escuro. Clientes usa exclusivamente os orçamentos da conta carregados na sessão, não um cadastro separado do Bling. A busca considera nome, nome fantasia, CPF/CNPJ com ou sem máscara, telefone, e-mail, cidade e número do orçamento. O agrupamento prioriza o documento; sem documento, usa nome e contato para reduzir a união indevida de homônimos. O cadastro exibido é o do orçamento de data mais recente, e cada orçamento mantém os próprios dados.
 
 No histórico do cliente, **Abrir orçamento** retoma o registro original e **Replicar orçamento** reutiliza a duplicação segura existente: cria novo ID, data atual e status rascunho, preserva cliente/itens e remove vínculos de pedido, NF-e e envios. Frete precisa de nova seleção/cotação; preços e dados fiscais devem ser revisados. Nenhuma venda ou nota é criada no ERP ao replicar.

@@ -8,6 +8,7 @@ import { PendingSales } from './PendingSales';
 import { SalesGoals } from './SalesGoals';
 import { ProductRanking } from './ProductRanking';
 import { RepurchasePanel } from './RepurchasePanel';
+import { PeriodSales } from './PeriodSales';
 import type { salesGoalsStore } from '../salesGoalsStore';
 
 export function SalesDashboard({ quotes, onOpen, onDuplicate, ownerId, goalStore }: { quotes: QuoteData[]; onOpen?: (quote: QuoteData) => void; onDuplicate?: (quote: QuoteData) => void; ownerId?: string; goalStore?: ReturnType<typeof salesGoalsStore> }) {
@@ -64,6 +65,7 @@ export function SalesDashboard({ quotes, onOpen, onDuplicate, ownerId, goalStore
       <div className={`mb-4 inline-flex rounded-xl bg-gradient-to-br ${color} p-3 text-white shadow-sm`}><Icon className="h-5 w-5" /></div>
       <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">{title}</h2><p className="mt-2 break-words text-2xl font-bold tracking-tight">{value}</p><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{detail}</p>
     </article>)}</div>
+    <PeriodSales period={data.period} periodLabel={periodLabel} onOpen={onOpen} />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <SalesGoals ownerId={ownerId} year={year} month={month} months={data.months} store={goalStore} />
       <ProductRanking quotes={data.period} />

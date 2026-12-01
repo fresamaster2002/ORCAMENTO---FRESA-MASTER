@@ -57,6 +57,14 @@ export function searchCustomers(customers: CustomerHistory[], query: string): Cu
   });
 }
 
+export function periodSalesCustomers(period: QuoteData[], query: string): CustomerHistory[] {
+  const approved = period.filter((quote) => quote.status === 'approved');
+  const named = customerHistories(approved);
+  const unidentified = approved.filter((quote) => !customerKey(quote.client))
+    .map((quote) => ({ key: `quote:${quote.id}`, client: quote.client, quotes: [quote] }));
+  return searchCustomers([...named, ...unidentified], query);
+}
+
 export function salesInsights(quotes: QuoteData[], year: number, selectedMonth: number | null = null) {
   if (!Number.isInteger(year) || year < 1 || year > 9999 || selectedMonth !== null && (!Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12)) {
     throw new Error('Informe um ano válido e um mês entre janeiro e dezembro.');

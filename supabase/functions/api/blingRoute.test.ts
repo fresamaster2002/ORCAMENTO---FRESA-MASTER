@@ -23,6 +23,7 @@ test('rotas Bling aplicam pagamento/NCM e não enviam notas inválidas', async (
     if (url.includes('/formas-pagamentos?')) return Response.json({ data: [{ id: 17, descricao: 'Pix', situacao: 1, finalidade: 2, tipoPagamento: 17 }] });
     if (url.includes('/naturezas-operacoes?')) return Response.json({ data: [{ id: 7, descricao: 'Venda de mercadoria', situacao: 1 }] });
     if (url.includes('/contatos?')) return Response.json({ data: [{ id: 11 }] });
+    if (url.includes('/pedidos/vendas?')) return Response.json({ data: [{ id: 44, numero: 7, data: '2026-10-10', total: 145, contato: { nome: 'Cliente fictício' }, situacao: { valor: 1 } }] });
     if (url.endsWith('/contatos/11')) return Response.json({ data: { id: 11, numeroDocumento: '59085330000170', indicadorIe: 1 } });
     if (url.endsWith('/pedidos/vendas') && init?.method === 'POST') return Response.json({ data: { id: 22, numero: 5 } }, { status: 201 });
     if (url.endsWith('/nfe/33')) return Response.json({ data: { id: 33, situacao: 1, itens: [{ descricao: 'Fresa', classificacaoFiscal: '0000.00.00' }], parcelas: [{ formaPagamento: { id: 17 } }] } });
@@ -50,6 +51,17 @@ test('rotas Bling aplicam pagamento/NCM e não enviam notas inválidas', async (
   await t.test('exige autenticação nas rotas fiscais', async () => {
     assert.equal((await post('nfe/send', { nfeId: 33 }, false)).status, 401);
     for (const action of ['review', 'update-draft', 'update-number', 'send-reviewed', 'adopt-recipient', 'danfe-document', 'reconcile-items']) assert.equal((await post(`nfe/${action}`, { nfeId: 33 }, false)).status, 401);
+  });
+  await t.test('pedidos externos exigem autenticação e são consultados sem gravação', async () => {
+    calls.length = 0;
+    const url = 'https://supabase.test/functions/v1/api/bling/sales?year=2026&month=10&page=1';
+    assert.equal((await handler(new Request(url))).status, 401);
+    const response = await handler(new Request(url, { headers: { Authorization: 'Bearer test-session' } }));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.sales[0].id, '44');
+    assert.equal(calls.filter((call) => call.url.includes('api.bling.com.br')).length, 1);
+    assert.ok(calls.filter((call) => call.url.includes('api.bling.com.br')).every((call) => call.method === 'GET'));
   });
   await t.test('consulta o NCM no detalhe do produto sem depender da listagem resumida', async () => {
     const response = await handler(new Request('https://supabase.test/functions/v1/api/bling/products/123', { headers: { Authorization: 'Bearer test-session' } }));

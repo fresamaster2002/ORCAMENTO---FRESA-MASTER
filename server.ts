@@ -17,6 +17,7 @@ import { completeDeliveryByCep, deliveryExtractionInstruction, deliveryExtractio
 import { CnpjLookupError, lookupCnpj } from "./supabase/functions/_shared/cnpjLookup";
 import { formatBlingError } from "./supabase/functions/_shared/blingErrors";
 import { BlingFiscalError, blingFreight, buildSaleItems, buildSalePayment, handleBlingNfe, resolveSaleContact } from "./supabase/functions/_shared/blingFiscal";
+import { listBlingSales } from "./supabase/functions/_shared/blingSales";
 import { prepareBlingProduct } from "./supabase/functions/_shared/blingProductCreate";
 import { listBlingNatures, selectedBlingNature } from "./supabase/functions/_shared/blingNature";
 import { resolveBlingProducts } from "./supabase/functions/_shared/blingProducts";
@@ -1867,6 +1868,18 @@ app.get("/api/bling/products", async (req, res) => {
       success: false,
       error: err.message,
     });
+  }
+});
+
+app.get("/api/bling/sales", async (req, res) => {
+  try {
+    const token = (req.get("x-bling-token") || "").replace(/^Bearer\s+/i, "") || persistedBlingToken || process.env.BLING_API_TOKEN || "";
+    const result = await listBlingSales(token, Number(req.query.year), req.query.month ? Number(req.query.month) : null, Number(req.query.page || 1));
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    if (error instanceof BlingFiscalError) return res.status(error.status).json({ success: false, error: error.message });
+    console.error("Consulta de vendas Bling:", error);
+    return res.status(502).json({ success: false, error: "Falha de comunicação ao consultar pedidos no Bling." });
   }
 });
 

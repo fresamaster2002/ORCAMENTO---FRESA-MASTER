@@ -2,6 +2,7 @@ import { completeDeliveryByCep, deliveryExtractionInstruction, deliveryExtractio
 import { CnpjLookupError, lookupCnpj } from '../_shared/cnpjLookup.ts';
 import { formatBlingError } from '../_shared/blingErrors.ts';
 import { BlingFiscalError, blingFreight, buildSaleItems, buildSalePayment, handleBlingNfe, resolveSaleContact } from '../_shared/blingFiscal.ts';
+import { listBlingSales } from '../_shared/blingSales.ts';
 import { prepareBlingProduct } from '../_shared/blingProductCreate.ts';
 import { resolveBlingProducts } from '../_shared/blingProducts.ts';
 import { resolveToolNcm } from '../_shared/toolNcm.ts';
@@ -956,6 +957,11 @@ async function route(request: Request): Promise<Response> {
       if (!response.ok) return json({ success: false, error: formatBlingError(data, 'O Bling recusou o cadastro do produto.'), details: data }, response.status);
       if (!/^[1-9]\d*$/.test(String(data.data?.id || ''))) return json({ success: false, error: 'O Bling não retornou o ID do produto. Atualize o catálogo e confira o cadastro antes de tentar criar novamente.' }, 502);
       return json({ success: true, product: { ...payload, ...data.data } }, 201);
+    }
+    if (path === '/bling/sales' && request.method === 'GET') {
+      const token = request.headers.get('x-bling-token')?.replace(/^Bearer\s+/i, '') || await getBlingToken();
+      const result = await listBlingSales(token, Number(url.searchParams.get('year')), url.searchParams.get('month') ? Number(url.searchParams.get('month')) : null, Number(url.searchParams.get('page') || 1));
+      return json({ success: true, ...result });
     }
     if (path === '/bling/resolve-products' && request.method === 'POST') {
       try {

@@ -24,6 +24,10 @@ export function CustomersPage({ quotes, onOpen, onDuplicate, onSaveCommercial }:
   const visible = useMemo(() => searchCustomers(filter === 'open' ? openCustomers : customers, query), [customers, openCustomers, query, filter]);
   const selected = visible.find((customer) => customer.key === selectedKey) || visible[0];
   const selectedQuotes = selected ? filter === 'open' ? openCustomerQuotes(selected) : selected.quotes : [];
+  const purchases = selected?.quotes.filter((quote) => quote.status === 'approved') || [];
+  const lastPurchase = purchases.find((quote) => quoteDate(quote));
+  const purchaseTotal = purchases.reduce((sum, quote) => sum + (Number.isFinite(quote.financials.totalAmount) && quote.financials.totalAmount >= 0 ? quote.financials.totalAmount : 0), 0);
+  const invalidPurchaseTotal = purchases.some((quote) => !Number.isFinite(quote.financials.totalAmount) || quote.financials.totalAmount < 0);
   const statusStyle = {
     draft: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
     sent: 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300',
@@ -80,6 +84,11 @@ export function CustomersPage({ quotes, onOpen, onDuplicate, onSaveCommercial }:
                 ['E-mail', selected.client.email], ['Cidade / UF', [selected.client.city, selected.client.state].filter(Boolean).join(' / ')],
               ].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border border-slate-200/70 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900"><dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-1 break-words font-medium">{value || 'Não informado'}</dd></div>)}
             </dl>
+            <div className="mt-4 rounded-xl bg-indigo-50 p-3 text-sm dark:bg-indigo-950/40">
+              <p className="font-semibold">{purchases.length} compras aprovadas · {formatMoney(purchaseTotal)}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Histórico carregado, pela data do orçamento. {invalidPurchaseTotal ? 'Valores inválidos foram excluídos do total. ' : ''}Última compra: {lastPurchase ? quoteDate(lastPurchase)?.split('-').reverse().join('/') : 'não informada'}.</p>
+              {lastPurchase && lastPurchase.items.length > 0 && <p className="mt-2 break-words text-xs">Últimos produtos: {lastPurchase.items.map((item) => `${item.quantity} × ${item.description}`).join(' · ')}</p>}
+            </div>
           </div>
           <div className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-bold"><FileText className="h-4 w-4 text-indigo-500" />{filter === 'open' ? 'Orçamentos em aberto' : 'Histórico de orçamentos'} <span className="text-xs font-medium text-slate-500">({selectedQuotes.length})</span></h3>{filter === 'open' && <button type="button" className="fm-secondary" onClick={() => { setSelectedKey(selected.key); setFilter('all'); }}>Ver histórico completo</button>}</div>

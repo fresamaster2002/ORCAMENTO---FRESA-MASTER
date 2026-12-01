@@ -9,9 +9,12 @@ import { SalesGoals } from './SalesGoals';
 import { ProductRanking } from './ProductRanking';
 import { RepurchasePanel } from './RepurchasePanel';
 import { PeriodSales } from './PeriodSales';
+import { BackupPanel } from './BackupPanel';
+import { BlingSalesPanel } from './BlingSalesPanel';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { salesGoalsStore } from '../salesGoalsStore';
 
-export function SalesDashboard({ quotes, onOpen, onDuplicate, ownerId, goalStore }: { quotes: QuoteData[]; onOpen?: (quote: QuoteData) => void; onDuplicate?: (quote: QuoteData) => void; ownerId?: string; goalStore?: ReturnType<typeof salesGoalsStore> }) {
+export function SalesDashboard({ quotes, onOpen, onDuplicate, ownerId, goalStore, database, saveNow }: { quotes: QuoteData[]; onOpen?: (quote: QuoteData) => void; onDuplicate?: (quote: QuoteData) => void; ownerId?: string; goalStore?: ReturnType<typeof salesGoalsStore>; database?: SupabaseClient; saveNow?: () => Promise<void> }) {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
   const [month, setMonth] = useState<number | null>(null);
@@ -66,6 +69,7 @@ export function SalesDashboard({ quotes, onOpen, onDuplicate, ownerId, goalStore
       <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">{title}</h2><p className="mt-2 break-words text-2xl font-bold tracking-tight">{value}</p><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{detail}</p>
     </article>)}</div>
     <PeriodSales period={data.period} periodLabel={periodLabel} onOpen={onOpen} />
+    <BlingSalesPanel year={year} month={month} quotes={quotes} />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <SalesGoals ownerId={ownerId} year={year} month={month} months={data.months} store={goalStore} />
       <ProductRanking quotes={data.period} />
@@ -105,5 +109,6 @@ export function SalesDashboard({ quotes, onOpen, onDuplicate, ownerId, goalStore
     </div>
     {onOpen && onDuplicate && <RepurchasePanel quotes={quotes} onOpen={onOpen} onDuplicate={onDuplicate} />}
     {onOpen && <PendingSales quotes={quotes} onOpen={onOpen} />}
+    {database && ownerId && saveNow && <BackupPanel database={database} ownerId={ownerId} saveNow={saveNow} />}
   </section>;
 }

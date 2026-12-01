@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { QuoteData } from './types';
-import { customerHistories, customersWithOpenQuotes, openCustomerQuotes, periodSalesCustomers, quoteDate, salesInsights, searchCustomers } from './salesInsights';
+import { customerHistories, customersWithOpenQuotes, filterSalesProducts, openCustomerQuotes, periodSalesCustomers, quoteDate, salesCsv, salesInsights, searchCustomers } from './salesInsights';
 import { PeriodSales } from './components/PeriodSales';
 import { CustomersPage } from './components/CustomersPage';
 import { SalesDashboard } from './components/SalesDashboard';
@@ -166,6 +166,25 @@ test('lista renderiza cada venda, ação de abertura e alerta para valor inváli
   assert.match(html, /Valor inválido não incluído/);
   assert.doesNotMatch(html, /NaN|Infinity/);
   assert.match(renderToStaticMarkup(<PeriodSales period={[]} periodLabel="janeiro de 2026" />), /Nenhuma venda aprovada neste período/);
+});
+
+test('filtro de situação preserva os aprovados por padrão e CSV neutraliza fórmulas', () => {
+  const approved = quote('A', '2026-01-01', 'approved', 100);
+  const sent = quote('B', '2026-01-02', 'sent', 200);
+  sent.client.name = '=1+2';
+  sent.items[0].description = '@produto; "teste"';
+  assert.equal(periodSalesCustomers([approved, sent], '').flatMap((customer) => customer.quotes).length, 1);
+  assert.equal(periodSalesCustomers([approved, sent], '', 'all').flatMap((customer) => customer.quotes).length, 2);
+  assert.equal(periodSalesCustomers([approved, sent], '', 'sent')[0].quotes[0].id, 'B');
+  approved.items[0].sku = 'FM-ABC';
+  assert.deepEqual(filterSalesProducts(periodSalesCustomers([approved, sent], '', 'all'), 'fm-abc').flatMap((customer) => customer.quotes.map((q) => q.id)), ['A']);
+  assert.deepEqual(filterSalesProducts(periodSalesCustomers([approved, sent], '', 'all'), 'produto teste').flatMap((customer) => customer.quotes.map((q) => q.id)), ['B']);
+  assert.equal(filterSalesProducts(periodSalesCustomers([approved], ''), 'não existe').length, 0);
+  const csv = salesCsv([sent]);
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.match(csv, /"'=1\+2"/);
+  assert.match(csv, /""teste""/);
+  assert.match(csv, /200,00/);
 });
 
 test('telas renderizam navegação, ações de replicação, legendas acessíveis e estados vazios', () => {

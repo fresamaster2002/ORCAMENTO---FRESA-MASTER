@@ -835,7 +835,7 @@ export default function App() {
         {view.modal === 'customers' ? <CustomersPage quotes={recentQuotes} onOpen={(selected) => {
           setQuote(selected);
           handleGoHome();
-        }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : <>
+        }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} database={supabase || undefined} saveNow={saveNow} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : <>
         {/* Clean Unified Quick Order Input (Voice or Text) */}
         <QuickOrderInput
           onProcess={handleExtract}

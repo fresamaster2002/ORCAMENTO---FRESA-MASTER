@@ -57,12 +57,38 @@ export function searchCustomers(customers: CustomerHistory[], query: string): Cu
   });
 }
 
-export function periodSalesCustomers(period: QuoteData[], query: string): CustomerHistory[] {
-  const approved = period.filter((quote) => quote.status === 'approved');
-  const named = customerHistories(approved);
-  const unidentified = approved.filter((quote) => !customerKey(quote.client))
+export function periodSalesCustomers(period: QuoteData[], query: string, status: QuoteData['status'] | 'all' = 'approved'): CustomerHistory[] {
+  const selected = period.filter((quote) => status === 'all' || quote.status === status);
+  const named = customerHistories(selected);
+  const unidentified = selected.filter((quote) => !customerKey(quote.client))
     .map((quote) => ({ key: `quote:${quote.id}`, client: quote.client, quotes: [quote] }));
   return searchCustomers([...named, ...unidentified], query);
+}
+
+export function filterSalesProducts(customers: CustomerHistory[], product: string): CustomerHistory[] {
+  const terms = normalizeSearch(product).split(/\s+/).filter(Boolean);
+  return customers.flatMap((customer) => {
+    const quotes = customer.quotes.filter((quote) => terms.every((term) => quote.items.some((item) =>
+      normalizeSearch(`${item.description} ${item.sku || ''}`).includes(term))));
+    return quotes.length ? [{ ...customer, quotes }] : [];
+  });
+}
+
+export function salesCsv(quotes: QuoteData[]): string {
+  const cell = (value: string | number) => {
+    let text = String(value);
+    if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const rows = [
+    ['Orçamento', 'Data do orçamento', 'Situação', 'Cliente', 'CPF/CNPJ', 'Itens', 'Total (R$)'],
+    ...quotes.map((quote) => [
+      quote.id, quoteDate(quote) || '', quote.status, quote.client.name || quote.client.company || quote.client.tradeName || '',
+      quote.client.document || '', quote.items.map((item) => `${item.quantity} x ${item.description}`).join(' | '),
+      Number.isFinite(quote.financials.totalAmount) && quote.financials.totalAmount >= 0 ? quote.financials.totalAmount.toFixed(2).replace('.', ',') : '',
+    ]),
+  ];
+  return '\uFEFF' + rows.map((row) => row.map(cell).join(';')).join('\r\n');
 }
 
 export function salesInsights(quotes: QuoteData[], year: number, selectedMonth: number | null = null) {

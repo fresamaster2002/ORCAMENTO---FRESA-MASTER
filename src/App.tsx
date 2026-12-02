@@ -17,6 +17,7 @@ import { QuoteSummaryBar } from './components/QuoteSummaryBar';
 import { duplicateQuote } from './quoteWorkspaceTools';
 import { CustomersPage } from './components/CustomersPage';
 import { SalesDashboard } from './components/SalesDashboard';
+import { BackupPanel } from './components/BackupPanel';
 import { CommercialControls } from './components/CommercialControls';
 import type { SaveCommercialTracking } from './types';
 import { normalizeCommercialTracking, withoutCommercialTracking } from './commercialTracking';
@@ -617,7 +618,7 @@ export default function App() {
   };
   const barBtn = 'cursor-pointer rounded-md border border-slate-300 bg-transparent px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-400 focus:outline-none focus-visible:outline-none focus:border-[#ff6a00] focus:shadow-[0_0_0_1px_#ff6a00,0_0_10px_rgba(255,106,0,0.55)] active:border-[#ff6a00] dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500';
 
-  const openOnly = (target: 'proposal' | 'bling' | 'production' | 'customers' | 'dashboard') => {
+  const openOnly = (target: 'proposal' | 'bling' | 'production' | 'customers' | 'dashboard' | 'backup') => {
     setView({ modal: target });
   };
 
@@ -760,7 +761,7 @@ export default function App() {
           onGoHome={handleGoHome}
           onPreviewProposal={() => openOnly('proposal')}
           onOpenBlingModal={() => openOnly('bling')}
-          activeTab={view.modal === 'customers' || view.modal === 'dashboard' ? view.modal : isProductionShipmentOpen ? 'production' : isBlingOpen ? 'bling' : isProposalOpen ? 'proposal' : isApiDocsOpen || isSavedQuotesOpen ? null : 'home'}
+          activeTab={view.modal === 'customers' || view.modal === 'dashboard' ? view.modal : isProductionShipmentOpen ? 'production' : isBlingOpen ? 'bling' : isProposalOpen ? 'proposal' : isApiDocsOpen || isSavedQuotesOpen || view.modal === 'backup' ? null : 'home'}
           hasItems={quote.items.length > 0}
           isApproved={quote.status === 'approved'}
           isDarkMode={isDarkMode}
@@ -770,6 +771,10 @@ export default function App() {
           onOpenProduction={() => openOnly('production')}
           onOpenCustomers={() => openOnly('customers')}
           onOpenDashboard={() => openOnly('dashboard')}
+          onOpenBackup={supabase && supabaseUser ? () => {
+            setView({ modal: 'backup', scrollY: 0 });
+            window.scrollTo({ top: 0 });
+          } : undefined}
         />
 
         {supabaseUser && (
@@ -810,7 +815,7 @@ export default function App() {
           </div>
         )}
 
-        {view.modal !== 'customers' && view.modal !== 'dashboard' && <QuoteSummaryBar quote={quote} onPreview={() => openOnly('proposal')} onOpenBling={() => openOnly('bling')} />}
+        {view.modal !== 'customers' && view.modal !== 'dashboard' && view.modal !== 'backup' && <QuoteSummaryBar quote={quote} onPreview={() => openOnly('proposal')} onOpenBling={() => openOnly('bling')} />}
 
         <main className="fm-container flex-1 py-6 space-y-6">
         {/* Error notification */}
@@ -835,7 +840,10 @@ export default function App() {
         {view.modal === 'customers' ? <CustomersPage quotes={recentQuotes} onOpen={(selected) => {
           setQuote(selected);
           handleGoHome();
-        }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} database={supabase || undefined} saveNow={saveNow} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : <>
+        }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} database={supabase || undefined} saveNow={saveNow} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : view.modal === 'backup' ? <>
+          <button type="button" onClick={handleGoHome} className={barBtn}>Voltar ao orçamento</button>
+          {supabase && supabaseUser ? <BackupPanel database={supabase} ownerId={supabaseUser.id} saveNow={saveNow} /> : <p role="alert">Entre na sua conta para acessar o backup dos dados.</p>}
+        </> : <>
         {/* Clean Unified Quick Order Input (Voice or Text) */}
         <QuickOrderInput
           onProcess={handleExtract}

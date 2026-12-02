@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, FileSpreadsheet, House, Building, Moon, Sun, Download, Settings, Truck, LogOut, Users, ChartNoAxesCombined } from 'lucide-react';
+import { KeyRound, FileSpreadsheet, House, Building, Moon, Sun, Download, Settings, Truck, LogOut, Users, ChartNoAxesCombined, DatabaseBackup } from 'lucide-react';
 import { FresaMasterLogo } from './FresaMasterLogo';
 
 interface HeaderProps {
@@ -16,6 +16,7 @@ interface HeaderProps {
   onOpenProduction?: () => void;
   onOpenCustomers?: () => void;
   onOpenDashboard?: () => void;
+  onOpenBackup?: () => void;
   activeTab?: 'home' | 'proposal' | 'bling' | 'production' | 'customers' | 'dashboard' | null;
 }
 
@@ -32,6 +33,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProduction,
   onOpenCustomers,
   onOpenDashboard,
+  onOpenBackup,
   activeTab = 'home',
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -97,7 +99,8 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               aria-expanded={menuOpen}
-              title="Definições"
+              aria-label="Abrir configurações"
+              title="Configurações"
               className={corner}
             >
               <Settings className="w-4 h-4" />
@@ -109,6 +112,20 @@ export const Header: React.FC<HeaderProps> = ({
                   <p className="px-3 py-2 text-[10px] text-slate-500 dark:text-slate-400 truncate border-b border-slate-100 dark:border-slate-800 mb-1">
                     {userEmail}
                   </p>
+                )}
+                {onOpenBackup && (
+                  <button
+                    id="btn-open-data-backup"
+                    type="button"
+                    onClick={() => {
+                      onOpenBackup();
+                      setMenuOpen(false);
+                    }}
+                    className={menuItem}
+                  >
+                    <DatabaseBackup className="w-4 h-4 text-emerald-500" />
+                    <span>Backup de clientes e orçamentos</span>
+                  </button>
                 )}
                 <button
                   id="btn-open-api-docs"

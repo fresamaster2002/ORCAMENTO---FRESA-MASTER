@@ -56,26 +56,36 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const close = (e: MouseEvent) => {
+    const close = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuRef.current?.querySelector<HTMLButtonElement>('#btn-open-settings')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [menuOpen]);
 
   const menuItem =
-    'w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-left rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer';
+    'w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold text-left rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer';
 
   const corner =
-    'fm-hero-control inline-flex items-center justify-center w-9 h-9 rounded-lg transition cursor-pointer';
+    'fm-hero-control inline-flex items-center justify-center w-11 h-11 rounded-lg transition cursor-pointer';
   const tab =
     'fm-nav-tab flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 text-[10px] sm:text-xs font-semibold rounded-xl transition cursor-pointer leading-tight border';
   const cls = (k: NonNullable<HeaderProps['activeTab']>) => `${tab} fm-nav-${k}`;
 
   return (
     <>
-    <header className="fm-brand-header bg-white dark:bg-slate-900">
-      <div className="fm-container pt-4 pb-3 grid grid-cols-[2.25rem_1fr_2.25rem] items-center gap-2">
+    <header className="fm-brand-header relative z-[90] bg-white dark:bg-slate-900">
+      <div className="fm-container pt-4 pb-3 grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2">
         <div className="flex justify-start">
           {onToggleDarkMode && (
             <button
@@ -99,15 +109,17 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               aria-expanded={menuOpen}
+              aria-controls="settings-menu"
               aria-label="Abrir configurações"
               title="Configurações"
               className={corner}
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-5 h-5" />
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1rem)] p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl z-50">
+              <div id="settings-menu" className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1rem)] p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl">
+                <p className="px-3 py-2 text-sm font-bold text-slate-900 dark:text-slate-100">Configurações</p>
                 {userEmail && (
                   <p className="px-3 py-2 text-[10px] text-slate-500 dark:text-slate-400 truncate border-b border-slate-100 dark:border-slate-800 mb-1">
                     {userEmail}
@@ -121,10 +133,10 @@ export const Header: React.FC<HeaderProps> = ({
                       onOpenBackup();
                       setMenuOpen(false);
                     }}
-                    className={menuItem}
+                    className={`${menuItem} bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-100 dark:hover:bg-emerald-900`}
                   >
-                    <DatabaseBackup className="w-4 h-4 text-emerald-500" />
-                    <span>Backup de clientes e orçamentos</span>
+                    <DatabaseBackup className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span><span className="block">Backup de clientes e orçamentos</span><span className="block text-xs font-normal">Baixar ou restaurar dados</span></span>
                   </button>
                 )}
                 <button

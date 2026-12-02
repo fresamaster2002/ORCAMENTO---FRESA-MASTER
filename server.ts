@@ -18,6 +18,9 @@ import { CnpjLookupError, lookupCnpj } from "./supabase/functions/_shared/cnpjLo
 import { formatBlingError } from "./supabase/functions/_shared/blingErrors";
 import { BlingFiscalError, blingFreight, buildSaleItems, buildSalePayment, handleBlingNfe, resolveSaleContact } from "./supabase/functions/_shared/blingFiscal";
 import { listBlingSales } from "./supabase/functions/_shared/blingSales";
+import { listBlingInventory } from "./supabase/functions/_shared/blingInventory";
+import { createInventoryStore, handleInventoryAction } from "./supabase/functions/_shared/inventoryMovements";
+import { extractInventoryInvoice } from "./supabase/functions/_shared/inventoryInvoice";
 import { prepareBlingProduct } from "./supabase/functions/_shared/blingProductCreate";
 import { listBlingNatures, selectedBlingNature } from "./supabase/functions/_shared/blingNature";
 import { resolveBlingProducts } from "./supabase/functions/_shared/blingProducts";
@@ -1868,6 +1871,39 @@ app.get("/api/bling/products", async (req, res) => {
       success: false,
       error: err.message,
     });
+  }
+});
+
+app.post("/api/bling/inventory-invoice/read", async (req, res) => {
+  try {
+    return res.json(await extractInventoryInvoice(req.body, { apiKey: process.env.GEMINI_API_KEY || "", model: GEMINI_MODEL, reserve: reserveGeminiRequest }));
+  } catch (error) {
+    if (error instanceof CadastralExtractionError) return res.status(error.status).json({ success: false, error: error.message });
+    console.error("Falha ao ler nota de remessa:", error);
+    return res.status(502).json({ success: false, error: "Não foi possível ler a nota de remessa." });
+  }
+});
+
+app.post("/api/bling/inventory/:action", async (req, res) => {
+  try {
+    const token = (req.get("x-bling-token") || "").replace(/^Bearer\s+/i, "") || persistedBlingToken || process.env.BLING_API_TOKEN || "";
+    const store = createInventoryStore(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "", process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "", req.headers.authorization || "");
+    return res.json({ success: true, ...await handleInventoryAction(req.params.action, req.body, token, store) });
+  } catch (error) {
+    if (error instanceof BlingFiscalError) return res.status(error.status).json({ success: false, error: error.message });
+    console.error("Movimentação de estoque Bling:", error);
+    return res.status(502).json({ success: false, error: "Falha na movimentação de estoque. Consulte o histórico antes de repetir." });
+  }
+});
+
+app.get("/api/bling/inventory", async (req, res) => {
+  try {
+    const token = (req.get("x-bling-token") || "").replace(/^Bearer\s+/i, "") || persistedBlingToken || process.env.BLING_API_TOKEN || "";
+    return res.json({ success: true, ...await listBlingInventory(token, Number(req.query.page || 1)) });
+  } catch (error) {
+    if (error instanceof BlingFiscalError) return res.status(error.status).json({ success: false, error: error.message });
+    console.error("Consulta de estoque Bling:", error);
+    return res.status(502).json({ success: false, error: "Falha de comunicação ao consultar o estoque no Bling." });
   }
 });
 

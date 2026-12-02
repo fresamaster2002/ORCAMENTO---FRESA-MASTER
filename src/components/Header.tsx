@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, FileSpreadsheet, House, Building, Moon, Sun, Download, Settings, Truck, LogOut, Users, ChartNoAxesCombined, DatabaseBackup } from 'lucide-react';
+import { KeyRound, FileSpreadsheet, House, Building, Moon, Sun, Download, Settings, Truck, LogOut, Users, ChartNoAxesCombined, DatabaseBackup, Boxes } from 'lucide-react';
 import { FresaMasterLogo } from './FresaMasterLogo';
 
 interface HeaderProps {
@@ -17,7 +17,8 @@ interface HeaderProps {
   onOpenCustomers?: () => void;
   onOpenDashboard?: () => void;
   onOpenBackup?: () => void;
-  activeTab?: 'home' | 'proposal' | 'bling' | 'production' | 'customers' | 'dashboard' | null;
+  onOpenInventory?: () => void;
+  activeTab?: 'home' | 'proposal' | 'bling' | 'production' | 'customers' | 'dashboard' | 'inventory' | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -34,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCustomers,
   onOpenDashboard,
   onOpenBackup,
+  onOpenInventory,
   activeTab = 'home',
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -205,6 +207,9 @@ export const Header: React.FC<HeaderProps> = ({
           <button id="btn-open-dashboard" type="button" onClick={onOpenDashboard} aria-pressed={activeTab === 'dashboard'} className={cls('dashboard')}>
             <ChartNoAxesCombined className="w-4 h-4" /><span>Dashboard</span>
           </button>
+          {onOpenInventory && <button id="btn-open-inventory" type="button" onClick={onOpenInventory} aria-pressed={activeTab === 'inventory'} className={cls('inventory')}>
+            <Boxes className="w-4 h-4" /><span>Estoque</span>
+          </button>}
         </div>
       </nav>
 

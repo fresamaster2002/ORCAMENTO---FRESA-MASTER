@@ -86,8 +86,8 @@ test('apresenta a mensagem de erros Supabase em vez de object Object', () => {
   assert.equal(workspaceErrorMessage(new Error('Quota do navegador')), 'Quota do navegador');
 });
 
-test('abas de clientes, dashboard e backup são recuperadas na reabertura', () => {
-  for (const modal of ['customers', 'dashboard', 'backup'] as const) {
+test('abas de clientes, dashboard, backup e estoque são recuperadas na reabertura', () => {
+  for (const modal of ['customers', 'dashboard', 'backup', 'inventory'] as const) {
     const local = session();
     local.view.modal = modal;
     const restored = readWorkspace({ getItem: () => JSON.stringify(local) }, 'a', normalize);

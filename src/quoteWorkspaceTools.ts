@@ -55,5 +55,6 @@ export function duplicateQuote(source: QuoteData, empty: QuoteData): QuoteData {
     sandboxShipment: undefined,
     productionShipment: undefined,
     commercial: undefined,
+    inventory: undefined,
   };
 }

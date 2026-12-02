@@ -32,6 +32,7 @@ import { ClientCadastralModal } from './ClientCadastralModal';
 import { matchBlingCatalogProduct, normalizeBlingCatalogProducts } from '../blingCatalog';
 import { bindBlingProduct } from '../blingProductSelection';
 import { formatBlingError } from '../../supabase/functions/_shared/blingErrors';
+import { InventoryApproval } from './InventoryApproval';
 
 const calculateDiscountAmount = (subtotal: number, discountPercentage: number, fixedDiscount: number) => {
   const amount = discountPercentage > 0 ? (subtotal * discountPercentage) / 100 : fixedDiscount;
@@ -41,6 +42,7 @@ const calculateDiscountAmount = (subtotal: number, discountPercentage: number, f
 interface QuoteFormProps {
   quote: QuoteData;
   onChange: (updatedQuote: QuoteData) => void;
+  onSaveApproval: (updatedQuote: QuoteData) => Promise<void>;
   onPreview: () => void;
   onOpenBling: () => void;
   isEditingClient: boolean;
@@ -51,6 +53,7 @@ interface QuoteFormProps {
 export const QuoteForm: React.FC<QuoteFormProps> = ({
   quote,
   onChange,
+  onSaveApproval,
   onPreview,
   onOpenBling,
   isEditingClient,
@@ -382,14 +385,6 @@ export const QuoteForm: React.FC<QuoteFormProps> = ({
     });
   };
 
-  const toggleStatus = () => {
-    const newStatus = quote.status === 'approved' ? 'draft' : 'approved';
-    onChange({
-      ...quote,
-      status: newStatus,
-    });
-  };
-
   const updateDiscountAmount = (value: string) => {
     const subtotal = quote.items.reduce((acc, item) => acc + item.totalPrice, 0);
     const enteredAmount = Number(value) || 0;
@@ -458,18 +453,7 @@ export const QuoteForm: React.FC<QuoteFormProps> = ({
               <span>Visualizar PDF</span>
             </button>
 
-            <button
-              type="button"
-              onClick={toggleStatus}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs ${
-                quote.status === 'approved'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{quote.status === 'approved' ? 'Pedido aprovado ✓' : 'Pedido aprovado'}</span>
-            </button>
+            <InventoryApproval key={quote.id} quote={quote} onSave={onSaveApproval} />
           </div>
         </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">

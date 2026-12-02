@@ -151,6 +151,12 @@ export interface CommercialTracking {
 export type SaveCommercialTracking = (quoteId: string, update: (quote: QuoteData) => CommercialTracking) => Promise<void>;
 
 export interface QuoteData {
+  inventory?: {
+    status: 'pending' | 'completed' | 'attention';
+    operationId?: string;
+    signature: string;
+    message?: string;
+  };
   commercial?: CommercialTracking;
   productionShipment?: ProductionShipment;
   id: string;

@@ -18,6 +18,8 @@ import { duplicateQuote } from './quoteWorkspaceTools';
 import { CustomersPage } from './components/CustomersPage';
 import { SalesDashboard } from './components/SalesDashboard';
 import { BackupPanel } from './components/BackupPanel';
+import { InventoryPage } from './components/InventoryPage';
+import { quoteStockSignature } from '../supabase/functions/_shared/inventoryTypes';
 import { CommercialControls } from './components/CommercialControls';
 import type { SaveCommercialTracking } from './types';
 import { normalizeCommercialTracking, withoutCommercialTracking } from './commercialTracking';
@@ -388,6 +390,13 @@ export default function App() {
   const latestWorkspace = useRef({ quote, recentQuotes });
   latestWorkspace.current = { quote, recentQuotes };
   const commercialLocks = useRef(new Set<string>());
+  const handleSaveApproval = async (updated: QuoteData) => {
+    const current = latestWorkspace.current.quote;
+    if (current.id !== updated.id || quoteStockSignature(current.items) !== quoteStockSignature(updated.items)) {
+      throw new Error('O pedido ou os itens mudaram durante a conferência. Confira o histórico antes de repetir a baixa.');
+    }
+    await persistQuote({ ...current, status: updated.status, inventory: updated.inventory });
+  };
   const handleSaveCommercial: SaveCommercialTracking = async (quoteId, update) => {
     if (commercialLocks.current.has(quoteId)) throw new Error('Este orçamento já está sendo salvo. Aguarde antes de alterar outro lançamento.');
     const latest = latestWorkspace.current;
@@ -761,7 +770,7 @@ export default function App() {
           onGoHome={handleGoHome}
           onPreviewProposal={() => openOnly('proposal')}
           onOpenBlingModal={() => openOnly('bling')}
-          activeTab={view.modal === 'customers' || view.modal === 'dashboard' ? view.modal : isProductionShipmentOpen ? 'production' : isBlingOpen ? 'bling' : isProposalOpen ? 'proposal' : isApiDocsOpen || isSavedQuotesOpen || view.modal === 'backup' ? null : 'home'}
+          activeTab={view.modal === 'customers' || view.modal === 'dashboard' || view.modal === 'inventory' ? view.modal : isProductionShipmentOpen ? 'production' : isBlingOpen ? 'bling' : isProposalOpen ? 'proposal' : isApiDocsOpen || isSavedQuotesOpen || view.modal === 'backup' ? null : 'home'}
           hasItems={quote.items.length > 0}
           isApproved={quote.status === 'approved'}
           isDarkMode={isDarkMode}
@@ -775,6 +784,7 @@ export default function App() {
             setView({ modal: 'backup', scrollY: 0 });
             window.scrollTo({ top: 0 });
           } : undefined}
+          onOpenInventory={() => { setView({ modal: 'inventory', scrollY: 0 }); window.scrollTo({ top: 0 }); }}
         />
 
         {supabaseUser && (
@@ -815,7 +825,7 @@ export default function App() {
           </div>
         )}
 
-        {view.modal !== 'customers' && view.modal !== 'dashboard' && view.modal !== 'backup' && <QuoteSummaryBar quote={quote} onPreview={() => openOnly('proposal')} onOpenBling={() => openOnly('bling')} />}
+        {view.modal !== 'customers' && view.modal !== 'dashboard' && view.modal !== 'backup' && view.modal !== 'inventory' && <QuoteSummaryBar quote={quote} onPreview={() => openOnly('proposal')} onOpenBling={() => openOnly('bling')} />}
 
         <main className="fm-container flex-1 py-6 space-y-6">
         {/* Error notification */}
@@ -840,7 +850,10 @@ export default function App() {
         {view.modal === 'customers' ? <CustomersPage quotes={recentQuotes} onOpen={(selected) => {
           setQuote(selected);
           handleGoHome();
-        }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} database={supabase || undefined} saveNow={saveNow} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : view.modal === 'backup' ? <>
+        }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} database={supabase || undefined} saveNow={saveNow} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : view.modal === 'inventory' ? <>
+          <button type="button" onClick={handleGoHome} className={barBtn}>Voltar ao orçamento</button>
+          <InventoryPage />
+        </> : view.modal === 'backup' ? <>
           <button type="button" onClick={handleGoHome} className={barBtn}>Voltar ao orçamento</button>
           {supabase && supabaseUser ? <BackupPanel database={supabase} ownerId={supabaseUser.id} saveNow={saveNow} /> : <p role="alert">Entre na sua conta para acessar o backup dos dados.</p>}
         </> : <>
@@ -860,6 +873,7 @@ export default function App() {
           isEditingClient={view.clientEditing}
           onEditingClientChange={(clientEditing) => setView({ clientEditing })}
           onChange={(updated) => setQuote(updated)}
+          onSaveApproval={handleSaveApproval}
           onPreview={() => setIsProposalOpen(true)}
           onOpenBling={() => setIsBlingOpen(true)}
           catalogRequest={catalogRequest}

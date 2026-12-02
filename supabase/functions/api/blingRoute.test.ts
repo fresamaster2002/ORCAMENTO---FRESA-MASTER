@@ -5,7 +5,7 @@ import { clientFiscalKey } from '../_shared/clientFiscalReview.ts';
 test('rotas Bling aplicam pagamento/NCM e não enviam notas inválidas', async (t) => {
   let handler: (request: Request) => Response | Promise<Response> = () => { throw new Error('Handler não registrado'); };
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Deno');
-  const settings: Record<string, string> = { SUPABASE_URL: 'https://supabase.test', SUPABASE_ANON_KEY: 'public-test', BLING_API_TOKEN: 'bling-test' };
+  const settings: Record<string, string> = { SUPABASE_URL: 'https://supabase.test', SUPABASE_ANON_KEY: 'public-test', BLING_API_TOKEN: 'bling-test', GEMINI_API_KEY: 'test-key' };
   Object.defineProperty(globalThis, 'Deno', { configurable: true, value: {
     env: { get: (name: string) => settings[name] },
     serve: (route: typeof handler) => { handler = route; },
@@ -16,14 +16,17 @@ test('rotas Bling aplicam pagamento/NCM e não enviam notas inválidas', async (
   });
   const calls: { url: string; method: string; body: Record<string, unknown> }[] = [];
   let productFailure = false;
+  let inventoryMode = false;
   t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, method: init?.method || 'GET', body: init?.body ? JSON.parse(String(init.body)) : {} });
     if (url.endsWith('/auth/v1/user')) return Response.json({ email: 'fresamaster0@gmail.com', email_confirmed_at: '2026-01-01' });
+    if (url.includes('generativelanguage.googleapis.com')) return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ key: '', keyEvidence: '', number: '1', items: [{ description: 'Fresa teste', sku: 'A', quantity: 2, unit: 'UN', evidence: 'Fresa teste 2 UN' }], warnings: [] }) }] } }] });
     if (url.includes('/formas-pagamentos?')) return Response.json({ data: [{ id: 17, descricao: 'Pix', situacao: 1, finalidade: 2, tipoPagamento: 17 }] });
     if (url.includes('/naturezas-operacoes?')) return Response.json({ data: [{ id: 7, descricao: 'Venda de mercadoria', situacao: 1 }] });
     if (url.includes('/contatos?')) return Response.json({ data: [{ id: 11 }] });
     if (url.includes('/pedidos/vendas?')) return Response.json({ data: [{ id: 44, numero: 7, data: '2026-10-10', total: 145, contato: { nome: 'Cliente fictício' }, situacao: { valor: 1 } }] });
+    if (url.includes('/estoques/saldos?')) return Response.json({ data: [{ produto: { id: 123 }, saldoFisicoTotal: 4, saldoVirtualTotal: 3, depositos: [{ id: 22, saldoFisico: 4, saldoVirtual: 3 }] }] });
     if (url.endsWith('/contatos/11')) return Response.json({ data: { id: 11, numeroDocumento: '59085330000170', indicadorIe: 1 } });
     if (url.endsWith('/pedidos/vendas') && init?.method === 'POST') return Response.json({ data: { id: 22, numero: 5 } }, { status: 201 });
     if (url.endsWith('/nfe/33')) return Response.json({ data: { id: 33, situacao: 1, itens: [{ descricao: 'Fresa', classificacaoFiscal: '0000.00.00' }], parcelas: [{ formaPagamento: { id: 17 } }] } });
@@ -32,7 +35,7 @@ test('rotas Bling aplicam pagamento/NCM e não enviam notas inválidas', async (
     if (url.endsWith('/produtos') && init?.method === 'POST') return productFailure
       ? Response.json({ error: { description: 'O Produto não pode ser salvo.', fields: [{ element: 'tributacao.origem', msg: 'Informe a origem fiscal' }] } }, { status: 400 })
       : Response.json({ data: { id: 789 } }, { status: 201 });
-    if (url.includes('/produtos?')) return Response.json({ data: [] });
+    if (url.includes('/produtos?')) return Response.json({ data: inventoryMode ? [{ id: 123, nome: 'Fresa teste', codigo: 'F123' }] : [] });
     throw new Error(`Requisição inesperada: ${url}`);
   });
   await import('./index.ts');
@@ -62,6 +65,27 @@ test('rotas Bling aplicam pagamento/NCM e não enviam notas inválidas', async (
     assert.equal(data.sales[0].id, '44');
     assert.equal(calls.filter((call) => call.url.includes('api.bling.com.br')).length, 1);
     assert.ok(calls.filter((call) => call.url.includes('api.bling.com.br')).every((call) => call.method === 'GET'));
+  });
+  await t.test('estoque exige autenticação e consulta Bling sem movimentações', async (subtest) => {
+    calls.length = 0;
+    inventoryMode = true;
+    subtest.after(() => { inventoryMode = false; });
+    const url = 'https://supabase.test/functions/v1/api/bling/inventory?page=1';
+    assert.equal((await handler(new Request(url))).status, 401);
+    const response = await handler(new Request(url, { headers: { Authorization: 'Bearer test-session' } }));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.products[0].balance.physical, 4);
+    assert.ok(calls.filter((call) => call.url.includes('api.bling.com.br')).every((call) => call.method === 'GET'));
+  });
+  await t.test('leitura de remessa exige autenticação e não acessa o Bling', async () => {
+    calls.length = 0;
+    const body = { file: { base64: 'YWJjZA==', mimeType: 'application/pdf' } };
+    assert.equal((await post('inventory-invoice/read', body, false)).status, 401);
+    const response = await post('inventory-invoice/read', body);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).invoice.items[0].quantity, 2);
+    assert.equal(calls.filter((call) => call.url.includes('api.bling.com.br')).length, 0);
   });
   await t.test('consulta o NCM no detalhe do produto sem depender da listagem resumida', async () => {
     const response = await handler(new Request('https://supabase.test/functions/v1/api/bling/products/123', { headers: { Authorization: 'Bearer test-session' } }));

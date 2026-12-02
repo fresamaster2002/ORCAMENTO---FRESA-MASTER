@@ -5,6 +5,9 @@ import { BlingFiscalError, blingFreight, buildSaleItems, buildSalePayment, handl
 import { listBlingSales } from '../_shared/blingSales.ts';
 import { prepareBlingProduct } from '../_shared/blingProductCreate.ts';
 import { resolveBlingProducts } from '../_shared/blingProducts.ts';
+import { listBlingInventory } from '../_shared/blingInventory.ts';
+import { createInventoryStore, handleInventoryAction } from '../_shared/inventoryMovements.ts';
+import { extractInventoryInvoice } from '../_shared/inventoryInvoice.ts';
 import { resolveToolNcm } from '../_shared/toolNcm.ts';
 import { fetchBlingApi } from '../_shared/blingTransport.ts';
 import { quoteMelhorEnvioShipment, SandboxShipmentError } from '../_shared/sandboxShipment.ts';
@@ -957,6 +960,23 @@ async function route(request: Request): Promise<Response> {
       if (!response.ok) return json({ success: false, error: formatBlingError(data, 'O Bling recusou o cadastro do produto.'), details: data }, response.status);
       if (!/^[1-9]\d*$/.test(String(data.data?.id || ''))) return json({ success: false, error: 'O Bling não retornou o ID do produto. Atualize o catálogo e confira o cadastro antes de tentar criar novamente.' }, 502);
       return json({ success: true, product: { ...payload, ...data.data } }, 201);
+    }
+    if (path === '/bling/inventory-invoice/read' && request.method === 'POST') {
+      try { return json(await extractInventoryInvoice(body, { apiKey: env('GEMINI_API_KEY'), model: env('GEMINI_MODEL') })); }
+      catch (error) {
+        if (error instanceof CadastralExtractionError) return json({ success: false, error: error.message }, error.status);
+        console.error('Falha ao ler nota de remessa:', error);
+        return json({ success: false, error: 'Não foi possível ler a nota de remessa.' }, 502);
+      }
+    }
+    if (/^\/bling\/inventory\/(settings|configure|preview|movements|history)$/.test(path) && request.method === 'POST') {
+      const token = request.headers.get('x-bling-token')?.replace(/^Bearer\s+/i, '') || await getBlingToken();
+      const store = createInventoryStore(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), request.headers.get('authorization') || '');
+      return json({ success: true, ...await handleInventoryAction(path.split('/').pop()!, body, token, store) });
+    }
+    if (path === '/bling/inventory' && request.method === 'GET') {
+      const token = request.headers.get('x-bling-token')?.replace(/^Bearer\s+/i, '') || await getBlingToken();
+      return json({ success: true, ...await listBlingInventory(token, Number(url.searchParams.get('page') || 1)) });
     }
     if (path === '/bling/sales' && request.method === 'GET') {
       const token = request.headers.get('x-bling-token')?.replace(/^Bearer\s+/i, '') || await getBlingToken();

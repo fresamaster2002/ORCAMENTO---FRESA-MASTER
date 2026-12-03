@@ -3,7 +3,8 @@ import { inventoryApi, operationMessage, type StockOperation } from '../inventor
 import type { InventoryProduct } from '../inventoryReview';
 import { InventoryMovementReview } from './InventoryMovementReview';
 
-export function InventoryControls({ products, onChanged }: { products: InventoryProduct[]; onChanged: () => void }) {
+export type PhysicalDeposit = { id: string; name: string };
+export function InventoryControls({ products, onChanged, onDepositChange }: { products: InventoryProduct[]; onChanged: () => void; onDepositChange: (deposit: PhysicalDeposit | null) => void }) {
   const [deposits, setDeposits] = useState<{ id: string; name: string }[]>([]);
   const [depositId, setDepositId] = useState('');
   const [savedDeposit, setSavedDeposit] = useState('');
@@ -26,7 +27,8 @@ export function InventoryControls({ products, onChanged }: { products: Inventory
         inventoryApi<{ operations: StockOperation[] }>('history'),
       ]);
       setDeposits(settings.deposits); setDepositId(settings.depositId); setSavedDeposit(settings.depositId); setHistory(result.operations);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao carregar o controle de estoque.'); }
+      onDepositChange(settings.deposits.find((item) => item.id === settings.depositId) || null);
+    } catch (cause) { onDepositChange(null); setError(cause instanceof Error ? cause.message : 'Falha ao carregar o controle de estoque.'); }
     finally { lock.current = false; setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
@@ -36,7 +38,11 @@ export function InventoryControls({ products, onChanged }: { products: Inventory
     try {
       await inventoryApi('configure', { depositId });
       setSavedDeposit(depositId); setGeneration((value) => value + 1);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o depósito.'); }
+      onDepositChange(deposits.find((item) => item.id === depositId) || null);
+    } catch (cause) {
+      onDepositChange(null); setSavedDeposit('');
+      setError(`${cause instanceof Error ? cause.message : 'Não foi possível salvar o depósito.'} Atualize a configuração para conferir o depósito salvo.`);
+    }
     finally { lock.current = false; setBusy(false); }
   };
   const product = products.find((entry) => entry.id === productId);

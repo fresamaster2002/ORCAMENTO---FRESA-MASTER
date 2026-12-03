@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { InventoryPage } from './InventoryPage';
 
 test('estoque oferece movimentação conferida, configuração de depósito e leitura de foto/PDF', () => {
-  const html = renderToStaticMarkup(<InventoryPage />);
+  const html = renderToStaticMarkup(<InventoryPage ownerId="owner" />);
   assert.match(html, /Estoque no Bling/);
   assert.match(html, /Entradas e saídas pelo app/);
   assert.match(html, /Salvar depósito físico/);
@@ -14,6 +14,7 @@ test('estoque oferece movimentação conferida, configuração de depósito e le
   assert.match(html, /sem entrada no Full/);
   assert.match(html, /Últimas 50 movimentações/);
   assert.match(html, /Consultar estoque/);
+  assert.match(html, /Reposição do estoque físico/);
   assert.doesNotMatch(html, /Consulta somente leitura/);
   assert.doesNotMatch(html, /Confirmar saída no Bling/);
 });

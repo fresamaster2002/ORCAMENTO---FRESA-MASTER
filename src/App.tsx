@@ -852,7 +852,7 @@ export default function App() {
           handleGoHome();
         }} onDuplicate={handleDuplicateQuote} onSaveCommercial={handleSaveCommercial} /> : view.modal === 'dashboard' ? <SalesDashboard quotes={recentQuotes} ownerId={supabaseUser?.id} goalStore={goalStore} database={supabase || undefined} saveNow={saveNow} onDuplicate={handleDuplicateQuote} onOpen={(selected) => { setQuote(selected); handleGoHome(); }} /> : view.modal === 'inventory' ? <>
           <button type="button" onClick={handleGoHome} className={barBtn}>Voltar ao orçamento</button>
-          <InventoryPage />
+          <InventoryPage key={supabaseUser?.id || ''} ownerId={supabaseUser?.id || ''} />
         </> : view.modal === 'backup' ? <>
           <button type="button" onClick={handleGoHome} className={barBtn}>Voltar ao orçamento</button>
           {supabase && supabaseUser ? <BackupPanel database={supabase} ownerId={supabaseUser.id} saveNow={saveNow} /> : <p role="alert">Entre na sua conta para acessar o backup dos dados.</p>}

@@ -3,12 +3,20 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type InventoryBalance = { physical: number | null; virtual: number | null };
 export type InventoryStockProduct = { id: string; name: string; sku: string; balance: (InventoryBalance & { deposits: (InventoryBalance & { id: string })[] }) | null };
 export type StockStatus = 'unknown' | 'empty' | 'low' | 'ok' | 'unconfigured';
+export type InventoryFilter = 'all' | 'empty' | 'low' | 'unknown' | 'unconfigured';
 
 export function stockStatus(balance: number | null | undefined, minimum: number | undefined): StockStatus {
   if (typeof balance !== 'number' || !Number.isFinite(balance)) return 'unknown';
   if (balance <= 0) return 'empty';
   if (minimum === undefined) return 'unconfigured';
   return balance <= minimum ? 'low' : 'ok';
+}
+
+export function matchesInventoryFilter(product: InventoryStockProduct, filter: InventoryFilter, depositId: string, minimums: Record<string, number>): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'unconfigured') return minimums[product.id] === undefined;
+  const balance = product.balance?.deposits.find((deposit) => deposit.id === depositId)?.physical;
+  return stockStatus(balance, minimums[product.id]) === filter;
 }
 
 export function physicalInventorySummary(products: InventoryStockProduct[], depositId: string, minimums: Record<string, number>) {

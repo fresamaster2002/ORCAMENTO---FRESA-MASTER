@@ -870,12 +870,14 @@ export default function App() {
         {/* Form with CNC Tools, Shipping Calculator & Totals */}
         <QuoteForm
           quote={quote}
+          ownerId={supabaseUser?.id}
           isEditingClient={view.clientEditing}
           onEditingClientChange={(clientEditing) => setView({ clientEditing })}
           onChange={(updated) => setQuote(updated)}
           onSaveApproval={handleSaveApproval}
           onPreview={() => setIsProposalOpen(true)}
           onOpenBling={() => setIsBlingOpen(true)}
+          onOpenInventory={() => setView({ modal: 'inventory' })}
           catalogRequest={catalogRequest}
         />
         <CommercialControls key={quote.id} quote={quote} onSave={handleSaveCommercial} />

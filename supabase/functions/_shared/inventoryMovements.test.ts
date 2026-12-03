@@ -97,6 +97,17 @@ test('saldo desconhecido nunca vira zero silenciosamente', async (t) => {
   await assert.rejects(executeInventoryMovement(input, 'token', store), /não informado/);
 });
 
+test('contagem bloqueia saldo alterado antes de reservar ou enviar movimentação', async (t) => {
+  const { store, input, operations } = fixture();
+  const writes = mockBling(t, { physical: 9 });
+  await assert.rejects(executeInventoryMovement({ ...input, expectedPhysical: 10 }, 'token', store), /saldo físico mudou/);
+  assert.equal(operations.size, 0);
+  assert.equal(writes.length, 0);
+  const result = await executeInventoryMovement({ ...input, expectedPhysical: 9 }, 'token', store);
+  assert.equal(result.operation.status, 'completed');
+  assert.equal(writes.length, 1);
+});
+
 test('cliques repetidos e reservas concorrentes não repetem lançamentos', async (t) => {
   const { store, input } = fixture();
   const writes = mockBling(t);
@@ -116,6 +127,23 @@ test('documento com a mesma referência não baixa duas vezes, mesmo com outro I
   assert.equal(repeated.reused, true);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].operacao, 'S');
+});
+
+test('documentos registram entrada ou saída apenas após confirmação e bloqueiam referência conflitante', async (t) => {
+  const { store, input } = fixture();
+  const writes = mockBling(t);
+  const entry = { ...input, source: 'document', direction: 'E', documentReference: 'DOC-ENTRADA' };
+  const exit = { ...input, source: 'document', direction: 'S', documentReference: 'DOC-SAIDA' };
+  await assert.rejects(executeInventoryMovement({ ...entry, confirm: false }, 'token', store), /confirme/);
+  assert.equal(writes.length, 0);
+  await executeInventoryMovement(entry, 'token', store);
+  await executeInventoryMovement(exit, 'token', store);
+  assert.deepEqual(writes.map((write) => write.operacao), ['E', 'S']);
+  await assert.rejects(executeInventoryMovement({ ...entry, direction: 'S' }, 'token', store), /outro tipo/);
+  await assert.rejects(executeInventoryMovement({ ...entry, expectedDepositId: '99' }, 'token', store), /depósito/);
+  await assert.rejects(executeInventoryMovement({ ...entry, items: [{ ...input.items[0], quantity: 3 }] }, 'token', store), /quantidades/);
+  assert.equal((await executeInventoryMovement(entry, 'token', store)).reused, true);
+  assert.equal(writes.length, 2);
 });
 
 test('lote parcial preserva os itens confirmados e não envia os restantes', async (t) => {

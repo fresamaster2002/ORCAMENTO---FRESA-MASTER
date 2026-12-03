@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { inventoryMinimumStore, parseMinimum, physicalInventorySummary, stockStatus } from './inventoryLevels';
+import { inventoryMinimumStore, matchesInventoryFilter, parseMinimum, physicalInventorySummary, stockStatus } from './inventoryLevels';
 
 test('alertas usam saldo físico conhecido e limite inclusivo sem inventar mínimos', () => {
   assert.equal(stockStatus(null, 10), 'unknown');
@@ -31,6 +31,10 @@ test('contadores usam somente o depósito físico e incluem todos os produtos se
   ];
   assert.deepEqual(physicalInventorySummary(products, 'physical', { '2': 3 }), { empty: 1, low: 1, unknown: 1, unconfigured: 2 });
   assert.deepEqual(physicalInventorySummary(products, 'other', { '2': 3 }), { empty: 0, low: 0, unknown: 1, unconfigured: 2 });
+  assert.deepEqual(products.filter((product) => matchesInventoryFilter(product, 'empty', 'physical', { '2': 3 })).map((product) => product.id), ['1']);
+  assert.deepEqual(products.filter((product) => matchesInventoryFilter(product, 'low', 'physical', { '2': 3 })).map((product) => product.id), ['2']);
+  assert.deepEqual(products.filter((product) => matchesInventoryFilter(product, 'unknown', 'physical', { '2': 3 })).map((product) => product.id), ['3']);
+  assert.deepEqual(products.filter((product) => matchesInventoryFilter(product, 'unconfigured', 'physical', { '2': 3 })).map((product) => product.id), ['1', '3']);
 });
 test('mínimos são lidos, gravados e removidos apenas para o proprietário', async () => {
   const requests: { method: string; url: URL; body: string }[] = [];

@@ -21,7 +21,9 @@ import {
   Edit3,
   Check,
   Eye,
-  Zap
+  Zap,
+  Boxes,
+  RefreshCw
 } from 'lucide-react';
 import { BlingCatalogProduct, QuoteData, QuoteItem, ShippingOption, ShippingInfo, ClientInfo } from '../types';
 import { ShippingCalculator } from './ShippingCalculator';
@@ -33,6 +35,10 @@ import { matchBlingCatalogProduct, normalizeBlingCatalogProducts } from '../blin
 import { bindBlingProduct } from '../blingProductSelection';
 import { formatBlingError } from '../../supabase/functions/_shared/blingErrors';
 import { InventoryApproval } from './InventoryApproval';
+import { inventoryApi } from '../inventoryApi';
+import { inventoryMinimumStore, type InventoryStockProduct } from '../inventoryLevels';
+import { supabase } from '../supabase';
+import { QuoteStockItem, type QuoteMinimums, type QuoteStock } from './QuoteStockItem';
 
 const calculateDiscountAmount = (subtotal: number, discountPercentage: number, fixedDiscount: number) => {
   const amount = discountPercentage > 0 ? (subtotal * discountPercentage) / 100 : fixedDiscount;
@@ -41,10 +47,12 @@ const calculateDiscountAmount = (subtotal: number, discountPercentage: number, f
 
 interface QuoteFormProps {
   quote: QuoteData;
+  ownerId?: string;
   onChange: (updatedQuote: QuoteData) => void;
   onSaveApproval: (updatedQuote: QuoteData) => Promise<void>;
   onPreview: () => void;
   onOpenBling: () => void;
+  onOpenInventory: () => void;
   isEditingClient: boolean;
   onEditingClientChange: (editing: boolean) => void;
   catalogRequest?: { itemId: string; requestId: number } | null;
@@ -52,10 +60,12 @@ interface QuoteFormProps {
 
 export const QuoteForm: React.FC<QuoteFormProps> = ({
   quote,
+  ownerId = '',
   onChange,
   onSaveApproval,
   onPreview,
   onOpenBling,
+  onOpenInventory,
   isEditingClient,
   onEditingClientChange: setIsEditingClient,
   catalogRequest,
@@ -76,6 +86,68 @@ export const QuoteForm: React.FC<QuoteFormProps> = ({
   const [newProductPrice, setNewProductPrice] = useState('');
   const [newProductNcm, setNewProductNcm] = useState('');
   const [newProductOrigin, setNewProductOrigin] = useState('');
+  const [stock, setStock] = useState<QuoteStock>({ status: 'loading' });
+  const [minimums, setMinimums] = useState<QuoteMinimums>({ status: 'loading' });
+  const [stockVersion, setStockVersion] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setMinimums({ status: 'loading' });
+    if (!supabase || !ownerId) {
+      setMinimums({ status: 'error', message: 'Entre na conta para consultar os mínimos de estoque.' });
+      return () => { active = false; };
+    }
+    inventoryMinimumStore(supabase, ownerId).list().then((values) => {
+      if (active) setMinimums({ status: 'ready', values });
+    }).catch((error: unknown) => {
+      if (active) setMinimums({ status: 'error', message: error instanceof Error ? error.message : 'Não foi possível consultar os mínimos de estoque.' });
+    });
+    return () => { active = false; };
+  }, [ownerId, stockVersion]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadStock = async () => {
+      setStock({ status: 'loading' });
+      try {
+        const loadProducts = async () => {
+          const products: InventoryStockProduct[] = [];
+          const ids = new Set<string>();
+          const token = localStorage.getItem('fresa_master_bling_token') || '';
+          for (let page = 1; page <= 100; page++) {
+            const response = await apiFetch(`/api/bling/inventory?page=${page}`, { headers: token ? { 'X-Bling-Token': token } : {}, signal: controller.signal });
+            const data = await response.json();
+            if (!response.ok || data.success !== true || !Array.isArray(data.products) || data.page !== page || typeof data.hasMore !== 'boolean') {
+              throw new Error(data.error || 'Não foi possível consultar os produtos e saldos do Bling.');
+            }
+            for (const product of data.products as InventoryStockProduct[]) {
+              if (!product || typeof product.id !== 'string' || typeof product.name !== 'string' || typeof product.sku !== 'string' || ids.has(product.id) || product.balance !== null && (!product.balance || !Array.isArray(product.balance.deposits))) {
+                throw new Error('O Bling retornou produtos inconsistentes. Atualize e confira o estoque.');
+              }
+              ids.add(product.id); products.push(product);
+            }
+            if (data.limitReached) throw new Error('Limite de páginas atingido. Confira o estoque completo no Bling.');
+            if (!data.hasMore) return products;
+          }
+          throw new Error('Limite de páginas atingido. Confira o estoque completo no Bling.');
+        };
+        const [settings, products] = await Promise.all([
+          inventoryApi<{ depositId: string; deposits: { id: string; name: string }[] }>('settings', {}, controller.signal),
+          loadProducts(),
+        ]);
+        const deposit = settings.deposits.find((entry) => entry.id === settings.depositId);
+        if (!deposit) throw new Error('Configure um depósito físico ativo na aba Estoque para consultar os saldos.');
+        if (!controller.signal.aborted) setStock({ status: 'ready', products, depositId: deposit.id, depositName: deposit.name, checkedAt: new Date() });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setStock({ status: 'error', message: error instanceof Error ? error.message : 'Não foi possível consultar o estoque.' });
+          controller.abort();
+        }
+      }
+    };
+    void loadStock();
+    return () => controller.abort();
+  }, [stockVersion]);
 
   useEffect(() => {
     if (!isBlingCatalogModalOpen) return;
@@ -748,6 +820,22 @@ export const QuoteForm: React.FC<QuoteFormProps> = ({
             </div>
           </div>
 
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300">
+            <div className="flex min-w-0 items-start gap-2">
+              <span className="rounded-lg bg-indigo-100 p-1.5 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"><Boxes size={15} aria-hidden="true" /></span>
+              <div>
+                <p className="font-bold text-slate-800 dark:text-slate-100">Estoque no Bling</p>
+                {stock.status === 'loading' && <p role="status">Consultando estoque no Bling...</p>}
+                {stock.status === 'ready' && <p>Saldo físico de {stock.depositName} · consultado às {stock.checkedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Pode mudar; o orçamento não reserva estoque.</p>}
+                {stock.status === 'error' && <p role="alert" className="text-amber-700 dark:text-amber-300">Falha ao consultar estoque: {stock.message}</p>}
+                {minimums.status === 'error' && <p role="alert">{minimums.message} As cores de reposição ficam indisponíveis.</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setStockVersion((version) => version + 1)} disabled={stock.status === 'loading'} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 transition hover:border-indigo-400 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"><RefreshCw size={13} aria-hidden="true" />Atualizar saldos</button>
+              <button type="button" onClick={onOpenInventory} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 transition hover:border-indigo-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"><Search size={13} aria-hidden="true" />Pesquisar no estoque</button>
+            </div>
+          </div>
           <p className="mb-2 text-xs text-slate-500 md:hidden">Toque no nome para ver ou editar a descrição completa. Deslize para os lados para ver valores, SKU e NCM.</p>
           <div role="region" aria-label="Tabela de fresas e ferramentas" tabIndex={0} className="overflow-x-auto [contain:paint] border border-slate-200 dark:border-slate-800 rounded-xl">
             <table className="w-full min-w-[860px] table-fixed text-xs text-left md:min-w-[1120px]">
@@ -779,15 +867,7 @@ export const QuoteForm: React.FC<QuoteFormProps> = ({
                         value={item.description}
                         onChange={(value) => updateItem(item.id, 'description', value)}
                       />
-                      {((!item.sku && !item.blingProductId) || item.notes?.includes('Não encontrado no catálogo do Bling')) && (
-                        <button
-                          type="button"
-                          onClick={() => openCatalogForItem(item)}
-                          className="mt-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
-                        >
-                          Buscar ou cadastrar no Bling
-                        </button>
-                      )}
+                      <QuoteStockItem item={item} stock={stock} minimums={minimums} onOpenCatalog={() => openCatalogForItem(item)} />
                     </td>
                     <td className="px-3 py-2 text-center">
                       <input

@@ -120,11 +120,18 @@ export async function executeInventoryMovement(input: Data, token: string, store
   const previous = await store.get(operationId);
   if (previous) {
     if (input.source === 'approval' && previous.quoteSignature !== quoteStockSignature((await store.quote(text(input.quoteId))).items)) throw new BlingFiscalError('Este pedido já tem uma baixa registrada para outros itens ou quantidades. Não será baixado novamente. Confira o histórico e registre somente o ajuste manual necessário.', 409);
+    checkDocumentRepeat(input, previous);
     return { operation: previous, reused: true };
   }
   if (input.confirm !== true) throw new BlingFiscalError('Confira os itens e confirme a movimentação.');
   const prepared = await prepare(input, token, store);
   const preview = await previewPrepared(prepared, token);
+  if (input.expectedPhysical !== undefined) {
+    if (prepared.source !== 'manual' || preview.items.length !== 1 || typeof input.expectedPhysical !== 'number' || !Number.isFinite(input.expectedPhysical)) {
+      throw new BlingFiscalError('Saldo esperado inválido para a contagem física.');
+    }
+    if (preview.items[0].physical !== input.expectedPhysical) throw new BlingFiscalError('O saldo físico mudou. Confira a contagem novamente antes de ajustar.', 409);
+  }
   if (preview.warnings.length && input.allowNegative !== true) throw new BlingFiscalError(preview.warnings.join('\n'), 409);
   const reason = prepared.source === 'approval' ? `Pedido aprovado ${text(input.quoteId)}` : text(input.reason);
   if (!reason || reason.length > 500) throw new BlingFiscalError('Informe um motivo de até 500 caracteres.');
@@ -140,6 +147,7 @@ export async function executeInventoryMovement(input: Data, token: string, store
   if (!await store.reserve(operation)) {
     const reserved = await store.get(operationId);
     if (!reserved) throw new BlingFiscalError('Outra solicitação está sendo processada. Consulte o histórico.', 409);
+    checkDocumentRepeat(input, reserved);
     return { operation: reserved, reused: true };
   }
   for (const item of operation.items) {
@@ -174,6 +182,17 @@ export async function executeInventoryMovement(input: Data, token: string, store
   operation.status = 'completed';
   await store.save(operation);
   return { operation, reused: false };
+}
+
+function checkDocumentRepeat(input: Data, previous: StockOperation) {
+  if (input.source !== 'document') return;
+  const items = stockItems(input.items);
+  const original = stockItems(previous.items);
+  if (previous.source !== 'document' || previous.direction !== input.direction ||
+      (input.expectedDepositId !== undefined && previous.depositId !== input.expectedDepositId) ||
+      JSON.stringify(items.map(({ productId, quantity }) => ({ productId, quantity }))) !== JSON.stringify(original.map(({ productId, quantity }) => ({ productId, quantity })))) {
+    throw new BlingFiscalError('Esta referência já possui movimentação com outro tipo, depósito, produtos ou quantidades. Confira o histórico antes de qualquer ajuste.', 409);
+  }
 }
 
 export function createInventoryStore(base: string, apiKey: string, authorization: string): InventoryStore {
